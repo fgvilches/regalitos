@@ -56,9 +56,14 @@ export async function sendMail({ to, subject, text, html, roomId = null }) {
   const body = text ?? '';
   const htmlBody = html || htmlFromText(subject, body);
 
-  fs.mkdirSync(OUTBOX_DIR, { recursive: true });
-  const stamp = sentAt.replace(/[:.]/g, '-');
-  const file = path.join(OUTBOX_DIR, `${stamp}-${Math.random().toString(36).slice(2, 8)}.json`);
+  let file = null;
+  try {
+    fs.mkdirSync(OUTBOX_DIR, { recursive: true });
+    const stamp = sentAt.replace(/[:.]/g, '-');
+    file = path.join(OUTBOX_DIR, `${stamp}-${Math.random().toString(36).slice(2, 8)}.json`);
+  } catch {
+    // En un entorno serverless el filesystem es de solo lectura: el correo igual queda en la tabla.
+  }
 
   let provider = 'outbox';
   if (process.env.RESEND_API_KEY) {
@@ -84,7 +89,13 @@ export async function sendMail({ to, subject, text, html, roomId = null }) {
     }
   }
 
-  fs.writeFileSync(file, JSON.stringify({ to, subject, text: body, html: htmlBody, sentAt, provider }, null, 2));
+  if (file) {
+    try {
+      fs.writeFileSync(file, JSON.stringify({ to, subject, text: body, html: htmlBody, sentAt, provider }, null, 2));
+    } catch {
+      /* idem: sin disco, solo base de datos */
+    }
+  }
   await run(
     'INSERT INTO outbox (room_id, recipient, subject, body, sent_at, provider) VALUES (?, ?, ?, ?, ?, ?)',
     [roomId, to, subject, body, sentAt, provider],

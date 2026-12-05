@@ -9,8 +9,12 @@ export const DB_FILE = process.env.REGALITOS_DB || path.join(DATA_DIR, 'app.db')
 export const PORT = Number(process.env.PORT || 4321);
 // En un PaaS (Render) se escucha en todas las interfaces; local sigue en loopback.
 export const HOST = process.env.HOST || (process.env.RENDER ? '0.0.0.0' : '127.0.0.1');
+const vercelHost =
+  process.env.VERCEL_PROJECT_PRODUCTION_URL || process.env.VERCEL_URL || null;
+
 export const BASE_URL =
   process.env.BASE_URL ||
   process.env.RENDER_EXTERNAL_URL ||
+  (vercelHost ? `https://${vercelHost}` : null) ||
   `http://${HOST}:${PORT}`;
 

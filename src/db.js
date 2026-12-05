@@ -1,6 +1,5 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
 import { DB_FILE } from './paths.js';
 
 const databaseUrl = process.env.DATABASE_URL;
@@ -225,7 +224,7 @@ async function initialize() {
     const needsSsl = /sslmode=require/i.test(databaseUrl) || process.env.PGSSL === 'require';
     pool = new pg.Pool({
       connectionString: databaseUrl,
-      max: 10,
+      max: Number(process.env.PG_POOL_MAX || (process.env.VERCEL ? 3 : 10)),
       ...(needsSsl ? { ssl: { rejectUnauthorized: false } } : {}),
     });
     try {
@@ -239,6 +238,7 @@ async function initialize() {
     return;
   }
 
+  const { DatabaseSync } = await import('node:sqlite');
   fs.mkdirSync(path.dirname(DB_FILE), { recursive: true });
   sqliteDb = new DatabaseSync(DB_FILE);
   try {
