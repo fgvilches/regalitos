@@ -10,10 +10,14 @@ Parte de [[main]].
 
 | Pieza | Valor |
 |---|---|
-| App | Render Web Service `regalitos`, plan free, región Oregon |
+| App | https://regalitos.onrender.com (Web Service `regalitos`, plan free, Oregon) |
 | Base | Render Postgres `regalitos-db`, plan free, Postgres 18 |
-| Repo | https://github.com/fgvilches/regalitos |
+| Repo | https://github.com/fgvilches/regalitos (público: la GitHub App de Render no tenía acceso al privado) |
 | Driver de datos | `DATABASE_URL` con prefijo `postgres://` → driver `pg`; sin ella, SQLite local |
+
+Verificado en producción: crear sala, cargar regalo, tomar regalo (nombre del tomador oculto al resto), sala de amigo secreto con sorteo, asignaciones privadas sin autosorteo, y bandeja de desarrollo respondiendo 404 fuera de loopback.
+
+**Frío:** el plan free de Render duerme el servicio a los 15 minutos sin tráfico; la primera petición después tarda ~30-50 s.
 
 ## Advertencia importante: el Postgres free de Render caduca
 
