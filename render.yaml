@@ -1,0 +1,20 @@
+# Blueprint de referencia. La base ya existe (regalitos-db, plan free, oregon),
+# por eso DATABASE_URL va con sync: false: se define a mano en el dashboard.
+services:
+  - type: web
+    name: regalitos
+    runtime: node
+    plan: free
+    region: oregon
+    buildCommand: npm install --omit=dev
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: HOST
+        value: 0.0.0.0
+      - key: REGALITOS_DEV_MAIL
+        value: "0"
+      - key: RESEND_API_KEY
+        sync: false
