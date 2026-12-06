@@ -9,10 +9,12 @@ export const config = {
 };
 
 export default async function vercelHandler(req, res) {
-  const segments = req.query.path;
-  const rest = Array.isArray(segments) ? segments.join('/') : segments || '';
-  const queryIndex = req.url.indexOf('?');
-  const search = queryIndex === -1 ? '' : req.url.slice(queryIndex);
+  const raw = req.url || '/';
+  const queryIndex = raw.indexOf('?');
+  const pathname = queryIndex === -1 ? raw : raw.slice(0, queryIndex);
+  const search = queryIndex === -1 ? '' : raw.slice(queryIndex);
+  // Vercel conserva la ruta original aunque el rewrite apunte al servicio.
+  const rest = pathname.replace(/^\/api\/?/, '');
   req.url = `/api/${rest}${search}`;
   await handle(req, res);
 }
