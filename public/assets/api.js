@@ -10,11 +10,16 @@ export class ApiError extends Error {
 }
 
 export async function api(path, { method = 'GET', body } = {}) {
-  const res = await fetch(path, {
+  let res;
+  try {
+    res = await fetch(path, {
     method,
     headers: body === undefined ? {} : { 'content-type': 'application/json' },
-    body: body === undefined ? undefined : JSON.stringify(body),
-  });
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  } catch {
+    throw new ApiError(0, 'network', 'Sin conexión. Revisa tu red e intenta de nuevo.');
+  }
   let data = null;
   try {
     data = await res.json();

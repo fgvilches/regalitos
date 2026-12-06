@@ -256,10 +256,13 @@ async function initialize() {
     const { default: pg } = await import('pg');
     // Render interno no pide TLS; Neon y cualquier URL externa sí (sslmode=require).
     const needsSsl = /sslmode=require/i.test(databaseUrl) || process.env.PGSSL === 'require';
+    // Neon usa certificados públicos: se verifican. Render interno va sin TLS y
+    // su endpoint externo usa CA propia, así que ahí se acepta sin verificar.
+    const verifyCert = process.env.PGSSL_STRICT === '1' || /\.neon\.tech/i.test(databaseUrl);
     pool = new pg.Pool({
       connectionString: databaseUrl,
       max: Number(process.env.PG_POOL_MAX || (process.env.VERCEL ? 3 : 10)),
-      ...(needsSsl ? { ssl: { rejectUnauthorized: false } } : {}),
+      ...(needsSsl || verifyCert ? { ssl: { rejectUnauthorized: verifyCert } } : {}),
     });
     try {
       await pool.query(POSTGRES_SCHEMA);
