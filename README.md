@@ -1,6 +1,6 @@
 # Regalitos
 
-Salas de regalos con dos modos: **lista compartida** (todos ven qué quiere cada uno y reservan regalos sin repetir) y **amigo secreto** (listas de deseos, sorteo sin autosorteo y aviso por correo).
+Salas de regalos con dos modos: **lista compartida** (todos ven qué quiere cada uno y reservan regalos sin repetir) y **amigo secreto** (listas de deseos, sorteo sin autosorteo; cada uno ve su asignación al entrar).
 
 Node 26. Local sin dependencias (SQLite nativo con `node:sqlite`); en producción usa Postgres con la única dependencia `pg`. Frontend vanilla con glass oscuro.
 

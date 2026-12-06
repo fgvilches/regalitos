@@ -30,7 +30,7 @@ function setMode(next) {
   hostHint.textContent =
     next === 'lista'
       ? 'Con tu correo entras directo como anfitrión y armas tu lista.'
-      : 'Con tu correo quedas inscrito; el sorteo se avisa por correo cuando lo lances.';
+      : 'Con tu correo quedas inscrito como anfitrión; el sorteo reparte las asignaciones y cada uno las ve al entrar a la sala.';
 }
 
 pills.forEach((pill) => {

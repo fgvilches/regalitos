@@ -9,7 +9,7 @@ App web para organizar regalos en grupo. Dos modalidades en la misma base de dat
 | Modo | Qué hace |
 |---|---|
 | **Lista** | Sala con link privado; cada persona carga sus regalos; cualquiera los "toma" (se marca que lo compra) y puede soltarlos. |
-| **Amigo secreto** | Sala con participantes; cada uno deja 1–10 opciones; el anfitrión lanza el sorteo y a cada uno le llega por correo a quién le toca. |
+| **Amigo secreto** | Sala con participantes; cada uno deja 1–10 opciones; el anfitrión lanza el sorteo y cada uno ve al entrar a quién le toca. |
 
 ## Principios
 

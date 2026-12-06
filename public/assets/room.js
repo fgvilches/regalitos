@@ -386,9 +386,7 @@ function renderDrawPanel() {
       el('h2', { text: 'Sorteo hecho' }),
       el('p', {
         class: 'hint',
-        text: draw.delivered
-          ? `Se avisó por correo a ${participants.length} ${participants.length === 1 ? 'persona' : 'personas'} ${relativeTime(draw.drawnAt)}.`
-          : `Sorteo hecho ${relativeTime(draw.drawnAt)} con ${participants.length} ${participants.length === 1 ? 'persona' : 'personas'}. El correo no está configurado: cada uno ve su asignación al entrar a la sala.`,
+        text: `Sorteo hecho ${relativeTime(draw.drawnAt)} con ${participants.length} ${participants.length === 1 ? 'persona' : 'personas'}. Cada uno ve su asignación al entrar a la sala.`,
       }),
       el('details', { class: 'assignments' }, [
         el('summary', { text: 'Ver todas las asignaciones' }),
@@ -526,7 +524,7 @@ async function launchDraw(event) {
   }
   try {
     const result = await api(`/api/rooms/${code}/draw`, { method: 'POST' });
-    toast(result.delivered ? `Sorteo listo: ${result.notified} ${result.notified === 1 ? 'correo enviado' : 'correos enviados'}` : 'Sorteo listo. Cada uno ve su asignación en la sala.');
+    toast('Sorteo listo. Cada uno ve su asignación en la sala.');
     await load();
   } catch (err) {
     if (err.code === 'missing_wishlists' && Array.isArray(err.details)) {
