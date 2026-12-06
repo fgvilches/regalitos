@@ -66,7 +66,9 @@ export function parseCookies(req) {
 
 export function setCookie(res, name, value, { maxAge = 60 * 60 * 24 * 120, path = '/' } = {}) {
   const prev = res.getHeader('set-cookie');
-  const cookie = `${name}=${encodeURIComponent(value)}; Path=${path}; Max-Age=${maxAge}; HttpOnly; SameSite=Lax`;
+  // En producción (HTTPS) la cookie no debe viajar por HTTP: Secure obligatorio.
+  const secure = process.env.VERCEL || process.env.RENDER || process.env.COOKIE_SECURE === '1' ? '; Secure' : '';
+  const cookie = `${name}=${encodeURIComponent(value)}; Path=${path}; Max-Age=${maxAge}; HttpOnly; SameSite=Lax${secure}`;
   res.setHeader('set-cookie', prev ? [].concat(prev, cookie) : [cookie]);
 }
 
@@ -104,7 +106,8 @@ export function url(value, { field = 'link', required = false } = {}) {
 export function email(value, { field = 'correo', required = true } = {}) {
   const raw = text(value, { max: 200, field, required });
   if (!raw) return null;
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(raw)) {
+  const emailPattern = /^[a-z0-9!#$%&'*+/=?^_`{|}~-]+(?:\.[a-z0-9!#$%&'*+/=?^_`{|}~-]+)*@(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}$/i;
+  if (!emailPattern.test(raw) || raw.includes('..')) {
     throw new HttpError(422, 'bad_email', `${field} no parece un correo válido`);
   }
   return raw.toLowerCase();

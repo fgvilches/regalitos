@@ -27,6 +27,8 @@ export async function sessionParticipant(token) {
     await run('DELETE FROM sessions WHERE token = ?', [token]);
     return null;
   }
+  // Limpieza oportunista: 1 de cada 50 lecturas purga las sesiones vencidas.
+  if (Math.random() < 0.02) purgeExpiredSessions().catch(() => {});
   return row;
 }
 

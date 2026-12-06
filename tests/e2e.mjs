@@ -20,14 +20,27 @@ const DATA = mkdtempSync(path.join(tmpdir(), 'regalitos-test-'));
 let passed = 0;
 const failures = [];
 
-function actor(initialCookie = '') {
-  let cookie = initialCookie;
+const jars = new Map();
+
+/**
+ * Cliente con cookie jar. Por defecto comparte el jar por correo, igual que un
+ * navegador que vuelve a entrar; `fresh: true` simula otro dispositivo.
+ */
+function actor(options = {}) {
+  const { fresh = false, cookie: initial = '' } = typeof options === 'string' ? { cookie: options } : options;
+  let jar = { cookie: initial };
   return async function call(pathname, { method = 'GET', body, rawBody } = {}) {
+    const key = body && (typeof body.email === 'string' ? body.email : (typeof body.hostEmail === 'string' ? body.hostEmail : null));
+    const mail = key ? key.toLowerCase() : null;
+    if (mail && !fresh) {
+      if (!jars.has(mail)) jars.set(mail, jar);
+      else jar = jars.get(mail);
+    }
     const res = await fetch(BASE + pathname, {
       method,
       headers: {
         'content-type': 'application/json',
-        ...(cookie ? { cookie } : {}),
+        ...(jar.cookie ? { cookie: jar.cookie } : {}),
       },
       body: rawBody === undefined
         ? (body === undefined ? undefined : JSON.stringify(body))
@@ -36,7 +49,7 @@ function actor(initialCookie = '') {
     const setCookie = res.headers.getSetCookie?.() ?? [];
     for (const raw of setCookie) {
       const [pair] = raw.split(';');
-      if (pair.startsWith('reg_session=')) cookie = pair;
+      if (pair.startsWith('reg_session=')) jar.cookie = pair;
     }
     const text = await res.text();
     let json = null;
@@ -127,6 +140,18 @@ test('re-join con el mismo correo no duplica', async () => {
   assert.equal(res.status, 200);
   assert.equal(res.body.me.name, 'Ana María');
   assert.equal(res.body.participants.length, 3);
+});
+
+test('otro dispositivo no puede suplantar con un correo existente', async () => {
+  const impostor = actor({ fresh: true });
+  const res = await impostor(`/api/rooms/${listRoom.code}/join`, {
+    method: 'POST',
+    body: { name: 'Impostor', email: 'ana@example.com' },
+  });
+  assert.equal(res.status, 409);
+  assert.equal(res.body.error.code, 'email_in_use');
+  const me = await impostor('/api/me');
+  assert.equal(me.body.me, null);
 });
 
 test('título es obligatorio al crear un regalo', async () => {
@@ -710,6 +735,35 @@ test('sorteo de 5 genera 5 correos y DELETE los borra todos', async () => {
   const empty = await anon('/api/dev/mail');
   assert.equal(empty.body.count, 0);
   assert.deepEqual(empty.body.mail, []);
+});
+
+test('HEAD se atiende como GET en la API', async () => {
+  const anon = actor();
+  const res = await anon('/api/health', { method: 'HEAD' });
+  assert.equal(res.status, 200);
+});
+
+test('una sala de amigo secreto exige correo del anfitrión', async () => {
+  const anon = actor();
+  const res = await anon('/api/rooms', {
+    method: 'POST',
+    body: { mode: 'secreto', name: 'Sin host', hostName: 'X' },
+  });
+  assert.equal(res.status, 422);
+  assert.equal(res.body.error.code, 'host_required');
+});
+
+test('correos mal formados se rechazan', async () => {
+  const anon = actor();
+  const { room } = await fixtureRoom('lista', 'email-validation');
+  for (const bad of ['a..b@bad..example.com', 'sin arroba', '@example.com', 'x@y']) {
+    const res = await anon(`/api/rooms/${room.code}/join`, {
+      method: 'POST',
+      body: { name: 'Mail', email: bad },
+    });
+    assert.equal(res.status, 422, `debería rechazar ${bad}`);
+    assert.equal(res.body.error.code, 'bad_email');
+  }
 });
 
 test('ruta API desconocida devuelve 404 not_found', async () => {

@@ -351,7 +351,12 @@ function renderDrawPanel() {
   if (draw.status === 'drawn') {
     dom.drawPanel.append(
       el('h2', { text: 'Sorteo hecho' }),
-      el('p', { class: 'hint', text: `Se avisó por correo a ${participants.length} ${participants.length === 1 ? 'persona' : 'personas'} ${relativeTime(draw.drawnAt)}.` }),
+      el('p', {
+        class: 'hint',
+        text: draw.delivered
+          ? `Se avisó por correo a ${participants.length} ${participants.length === 1 ? 'persona' : 'personas'} ${relativeTime(draw.drawnAt)}.`
+          : `Sorteo hecho ${relativeTime(draw.drawnAt)} con ${participants.length} ${participants.length === 1 ? 'persona' : 'personas'}. El correo no está configurado: cada uno ve su asignación al entrar a la sala.`,
+      }),
       el('details', { class: 'assignments' }, [
         el('summary', { text: 'Ver todas las asignaciones' }),
         el('div', { id: 'assign-list' }, [el('p', { class: 'hint', text: 'Cargando…' })]),
@@ -397,7 +402,7 @@ function renderDrawPanel() {
       { class: 'hint' },
       missing.length
         ? `Faltan: ${missing.map((p) => p.name).join(', ')}.`
-        : `Todos listos: ${participants.length} ${participants.length === 1 ? 'persona' : 'personas'}. Cuando lances, se sortea y se envía un correo a cada uno. No se puede deshacer.`,
+        : `Todos listos: ${participants.length} ${participants.length === 1 ? 'persona' : 'personas'}. El sorteo reparte las asignaciones y no se puede deshacer; cada uno las ve al entrar a la sala.`,
     ),
     el('div', { class: 'gift-actions', style: 'margin-top:12px' }, [
       el('button', {
@@ -462,7 +467,7 @@ async function deleteGift(gift) {
 
 async function launchDraw(event) {
   if (drawing) return;
-  if (!confirm('¿Lanzar el sorteo ahora? Se enviarán los correos y no se puede deshacer.')) return;
+  if (!confirm('¿Lanzar el sorteo ahora? No se puede deshacer.')) return;
   const button = event?.currentTarget;
   drawing = true;
   if (button) {
@@ -471,7 +476,7 @@ async function launchDraw(event) {
   }
   try {
     const result = await api(`/api/rooms/${code}/draw`, { method: 'POST' });
-    toast(`Sorteo listo: ${result.notified} ${result.notified === 1 ? 'correo enviado' : 'correos enviados'}`);
+    toast(result.delivered ? `Sorteo listo: ${result.notified} ${result.notified === 1 ? 'correo enviado' : 'correos enviados'}` : 'Sorteo listo. Cada uno ve su asignación en la sala.');
     await load();
   } catch (err) {
     if (err.code === 'missing_wishlists' && Array.isArray(err.details)) {

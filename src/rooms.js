@@ -1,4 +1,4 @@
-import { now, newCode, one, run, tx } from './db.js';
+import { now, newCode, one, run, tx, lockRow } from './db.js';
 import { HttpError, initials } from './http.js';
 import { listRoomData } from './gifts.js';
 import { secretRoomData } from './secret.js';
@@ -24,16 +24,24 @@ export async function createRoom({ mode, name, hostName, hostEmail }) {
   return one('SELECT * FROM rooms WHERE id = ?', [info.id]);
 }
 
-export async function joinRoom(room, { name, email }) {
+export async function joinRoom(room, { name, email }, me = null) {
   try {
     return await tx(async (t) => {
-      const current = await t.one('SELECT * FROM rooms WHERE id = ?', [room.id]);
+      const current = await t.one(`SELECT * FROM rooms WHERE id = ?${lockRow}`, [room.id]);
       if (!current) throw new HttpError(404, 'room_not_found', 'Esa sala no existe');
       const existing = await t.one(
         'SELECT * FROM participants WHERE room_id = ? AND lower(email) = lower(?)',
         [room.id, email],
       );
       if (existing) {
+        // El correo no prueba identidad: solo la sesión que ya existe puede volver a entrar.
+        if (!me || me.id !== existing.id) {
+          throw new HttpError(
+            409,
+            'email_in_use',
+            'Ese correo ya está en la sala. Entra desde el navegador donde te uniste, o usa otro correo.',
+          );
+        }
         const patchName = name && name !== existing.name ? name : null;
         if (patchName) {
           await t.run('UPDATE participants SET name = ? WHERE id = ?', [patchName, existing.id]);
@@ -55,13 +63,16 @@ export async function joinRoom(room, { name, email }) {
     if (err?.code !== '23505') throw err;
     // Otra transacción ganó la carrera: reintentamos y leemos su participante.
     return tx(async (t) => {
-      const current = await t.one('SELECT * FROM rooms WHERE id = ?', [room.id]);
+      const current = await t.one(`SELECT * FROM rooms WHERE id = ?${lockRow}`, [room.id]);
       if (!current) throw new HttpError(404, 'room_not_found', 'Esa sala no existe');
       const existing = await t.one(
         'SELECT * FROM participants WHERE room_id = ? AND lower(email) = lower(?)',
         [room.id, email],
       );
       if (!existing) throw err;
+      if (!me || me.id !== existing.id) {
+        throw new HttpError(409, 'email_in_use', 'Ese correo ya está en la sala. Entra desde el navegador donde te uniste, o usa otro correo.');
+      }
       const patchName = name && name !== existing.name ? name : null;
       if (patchName) {
         await t.run('UPDATE participants SET name = ? WHERE id = ?', [patchName, existing.id]);

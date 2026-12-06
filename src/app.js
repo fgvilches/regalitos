@@ -34,6 +34,9 @@ router.post('/api/rooms', async (ctx) => {
   const name = text(ctx.body.name, { max: 80, field: 'nombre de la sala' });
   const hostName = text(ctx.body.hostName, { max: 80, field: 'tu nombre', required: false });
   const hostEmail = parseEmail(ctx.body.hostEmail, { field: 'tu correo', required: false });
+  if (mode === 'secreto' && !hostEmail) {
+    throw new HttpError(422, 'host_required', 'El amigo secreto necesita el correo del anfitrión para poder sortear');
+  }
   const room = await createRoom({ mode, name, hostName, hostEmail });
 
   // Con correo del host, la sala nace con el anfitrión dentro y su sesión abierta.
@@ -51,7 +54,7 @@ router.post('/api/rooms/:code/join', async (ctx) => {
   const name = text(ctx.body.name, { max: 80, field: 'nombre' });
   const mail = parseEmail(ctx.body.email);
   const room = await getRoomByCode(ctx.params.code);
-  const participant = await joinRoom(room, { name, email: mail });
+  const participant = await joinRoom(room, { name, email: mail }, ctx.me);
   const token = await createSession(participant.id);
   setCookie(ctx.res, SESSION_COOKIE, token);
   const fresh = await db.one('SELECT * FROM rooms WHERE id = ?', [room.id]);
@@ -138,7 +141,7 @@ export async function handle(req, res) {
   const url = new URL(req.url, BASE_URL);
   const pathname = url.pathname;
 
-  if (!pathname.startsWith('/api/')) {
+  if (!pathname.startsWith('/api/') && pathname !== '/dev/mail') {
     if (req.method !== 'GET' && req.method !== 'HEAD') {
       sendError(res, 405, 'method_not_allowed', 'Método no permitido');
       return;
@@ -150,7 +153,7 @@ export async function handle(req, res) {
   try {
     let matched;
     try {
-      matched = router.match(req.method, pathname);
+      matched = router.match(req.method === 'HEAD' ? 'GET' : req.method, pathname);
     } catch (err) {
       if (err instanceof URIError) {
         sendError(res, 404, 'not_found', 'Ruta inexistente');

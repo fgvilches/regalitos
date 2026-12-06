@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { now, all, one, run, tx } from './db.js';
+import { now, all, one, run, tx, lockRow } from './db.js';
 import { HttpError, sendJson, text, url, initials } from './http.js';
 import { sendMail } from './mail.js';
 
@@ -101,7 +101,7 @@ export const secretRoutes = [
       }));
 
       await tx(async (t) => {
-        const current = await t.one('SELECT status FROM rooms WHERE id = ?', [room.id]);
+        const current = await t.one(`SELECT status FROM rooms WHERE id = ?${lockRow}`, [room.id]);
         if (!current) throw new HttpError(404, 'room_not_found', 'Esa sala no existe');
         if (current.status === 'drawn') {
           throw new HttpError(409, 'already_drawn', 'El sorteo ya se hizo: la lista quedó cerrada');
@@ -130,7 +130,7 @@ export const secretRoutes = [
       let draw;
       try {
         draw = await tx(async (t) => {
-          const current = await t.one('SELECT * FROM rooms WHERE id = ?', [room.id]);
+          const current = await t.one(`SELECT * FROM rooms WHERE id = ?${lockRow}`, [room.id]);
           if (!current) throw new HttpError(404, 'room_not_found', 'Esa sala no existe');
           if (current.status === 'drawn') throw new HttpError(409, 'already_drawn', 'El sorteo ya se hizo');
           const roster = await people(t, current);
@@ -184,6 +184,8 @@ export const secretRoutes = [
         status: 'drawn',
         notified: roster.length,
         mailProvider: providers.has('resend') ? 'resend' : 'outbox',
+        // notified cuenta a quién se le generó el aviso; delivered dice si salió de verdad.
+        delivered: providers.has('resend'),
       });
     },
   },
@@ -265,6 +267,7 @@ export async function secretRoomData(room, me) {
     wish,
     draw: {
       status: room.status,
+      delivered: Boolean(process.env.RESEND_API_KEY),
       canDraw: iAmHost && room.status === 'open' && roster.length >= MIN_PEOPLE && everyoneReady,
       iAmHost,
       drawnAt: room.drawn_at,

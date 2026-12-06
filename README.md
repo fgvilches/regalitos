@@ -2,7 +2,7 @@
 
 Salas de regalos con dos modos: **lista compartida** (todos ven qué quiere cada uno y reservan regalos sin repetir) y **amigo secreto** (listas de deseos, sorteo sin autosorteo y aviso por correo).
 
-Node 26, sin dependencias npm, SQLite nativo (`node:sqlite`), frontend vanilla con glass oscuro.
+Node 26. Local sin dependencias (SQLite nativo con `node:sqlite`); en producción usa Postgres con la única dependencia `pg`. Frontend vanilla con glass oscuro.
 
 ## Arrancar
 
@@ -19,7 +19,7 @@ Variables: `PORT`, `HOST`, `BASE_URL`, `REGALITOS_DATA` (carpeta de datos, por d
 ## Probar
 
 ```bash
-node tests/e2e.mjs      # 18 pruebas contra un servidor real y base temporal
+node tests/e2e.mjs      # 40 pruebas contra un servidor real y base temporal
 ```
 
 ## Estructura

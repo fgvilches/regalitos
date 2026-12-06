@@ -1,26 +1,26 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { OUTBOX_DIR, HOST } from './paths.js';
+import { OUTBOX_DIR } from './paths.js';
 import { now, all, one, run } from './db.js';
 import { HttpError } from './http.js';
 
 const RESEND_ENDPOINT = 'https://api.resend.com/emails';
 
 /**
- * La bandeja es una herramienta de desarrollo: se decide por petición.
- * - REGALITOS_DEV_MAIL=0 la apaga siempre; =1 la fuerza (solo en local).
- * - Sin flag, se permite únicamente a quien llega desde loopback, así el
- *   servidor puede escuchar en la red (HOST=0.0.0.0) sin exponer los correos.
+ * La bandeja es una herramienta de desarrollo y falla cerrada.
+ * - En Vercel/Render nunca se expone, ni con el flag puesto.
+ * - En local: solo desde loopback; `REGALITOS_DEV_MAIL=1` la habilita
+ *   también para la red local (útil al probar desde el celular).
+ * - Cualquier otro caso: 404.
  */
 export function devMailAllowed(req) {
+  const hosted = Boolean(process.env.VERCEL || process.env.RENDER);
   const flag = process.env.REGALITOS_DEV_MAIL;
+  if (hosted) return false;
   if (flag === '0') return false;
   if (flag === '1') return true;
   const remote = req?.socket?.remoteAddress;
-  if (remote) {
-    return remote === '127.0.0.1' || remote === '::1' || remote === '::ffff:127.0.0.1';
-  }
-  return HOST === '127.0.0.1' || HOST === 'localhost' || HOST === '::1';
+  return remote === '127.0.0.1' || remote === '::1' || remote === '::ffff:127.0.0.1';
 }
 
 function escapeHtml(value) {
@@ -103,8 +103,50 @@ export async function sendMail({ to, subject, text, html, roomId = null }) {
   return { provider };
 }
 
+
+const MAIL_PAGE = `<!doctype html>
+<html lang="es-CL"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bandeja de correo — Regalitos</title><link rel="stylesheet" href="/assets/style.css"></head>
+<body><main class="shell"><h1>Bandeja de correo</h1>
+<p class="hint">Solo local. Los correos se guardan acá cuando no hay proveedor configurado.</p>
+<div class="gift-actions"><button class="btn btn-sm btn-ghost" id="refresh">Actualizar</button>
+<button class="btn btn-sm btn-danger" id="clear">Vaciar</button></div>
+<div id="list" class="stack" style="margin-top:16px"></div>
+<pre id="body" class="mail-body" hidden style="margin-top:16px;white-space:pre-wrap"></pre>
+<script>
+const list = document.getElementById('list');
+const body = document.getElementById('body');
+async function load() {
+  const r = await fetch('/api/dev/mail'); const d = await r.json();
+  list.replaceChildren();
+  for (const m of d.mail) {
+    const b = document.createElement('button');
+    b.className = 'mail-item'; b.type = 'button';
+    b.textContent = m.subject + ' · ' + m.recipient;
+    b.onclick = async () => {
+      const one = await (await fetch('/api/dev/mail/' + m.id)).json();
+      body.hidden = false; body.textContent = one.mail.body;
+    };
+    list.append(b);
+  }
+  if (!d.mail.length) { const p = document.createElement('p'); p.className='empty'; p.textContent='Sin correos.'; list.append(p); }
+}
+document.getElementById('refresh').onclick = load;
+document.getElementById('clear').onclick = async () => { await fetch('/api/dev/mail', { method: 'DELETE' }); body.hidden = true; load(); };
+load();
+</script></main></body></html>`;
+
 /* ---------- bandeja de desarrollo (solo desde loopback; ver devMailAllowed) ---------- */
 export const mailRoutes = [
+  {
+    method: 'GET',
+    path: '/dev/mail',
+    handler(ctx) {
+      if (!devMailAllowed(ctx.req)) throw new HttpError(404, 'not_found', 'Ruta inexistente');
+      ctx.res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
+      ctx.res.end(MAIL_PAGE);
+    },
+  },
   {
     method: 'GET',
     path: '/api/dev/mail',

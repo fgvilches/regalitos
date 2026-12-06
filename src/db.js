@@ -171,7 +171,41 @@ let sqliteTransactions = Promise.resolve();
 
 function toPostgres(sql) {
   let index = 0;
-  return sql.replace(/\?/g, () => `$${++index}`);
+  let out = '';
+  let quote = null; // "'", '"' o "$tag$"
+  for (let i = 0; i < sql.length; i += 1) {
+    const ch = sql[i];
+    if (quote) {
+      out += ch;
+      if (quote === "'" || quote === '"') {
+        if (ch === '\\') { out += sql[i + 1] ?? ''; i += 1; continue; }
+        if (ch === quote) {
+          if (sql[i + 1] === quote) { out += sql[i + 1]; i += 1; continue; }
+          quote = null;
+        }
+      } else if (sql.startsWith(quote, i)) {
+        out += sql.slice(i + quote.length - 1);
+        i += quote.length - 1;
+        quote = null;
+      }
+      continue;
+    }
+    if (ch === "'" || ch === '"') { quote = ch; out += ch; continue; }
+    if (ch === '$') {
+      const tag = /^\$[A-Za-z_]*\$/.exec(sql.slice(i));
+      if (tag) { quote = tag[0]; out += tag[0]; i += tag[0].length - 1; continue; }
+    }
+    if (ch === '-' && sql[i + 1] === '-') {
+      const end = sql.indexOf('\n', i);
+      const stop = end === -1 ? sql.length : end;
+      out += sql.slice(i, stop);
+      i = stop - 1;
+      continue;
+    }
+    if (ch === '?') { out += `$${++index}`; continue; }
+    out += ch;
+  }
+  return out;
 }
 
 function idFromRow(row) {
@@ -291,6 +325,9 @@ export async function exec(sql) {
     sqliteDb.exec(sql);
   }
 }
+
+// En Postgres hace falta bloquear la fila; SQLite serializa con BEGIN IMMEDIATE.
+export const lockRow = isPostgres ? ' FOR UPDATE' : '';
 
 export async function tx(fn) {
   await initDb();
