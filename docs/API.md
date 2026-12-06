@@ -35,8 +35,22 @@ Body: `{ "mode": "lista"|"secreto", "name": "...", "hostName": "...", "hostEmail
 → `201 { room, me, participants, gifts }` (lista) o `{ room, me, participants, wish, draw }` (secreto).
 
 ### POST /api/rooms/:code/join
-Body: `{ "name": "...", "email": "..." }`. Si el correo ya existe, reusa ese participante (actualiza nombre) y lo considera "volver a entrar". Sala `secreto` en estado `drawn` rechaza gente nueva (409 `room_closed`) pero acepta a los ya inscritos.
-→ `200 { room, me, participants, gifts|wish+draw }` + cookie.
+Body: `{ "name": "...", "email": "...", "accessCode": "ABCD-EFGH"? }`.
+
+- Correo nuevo: crea el participante y devuelve `accessCode` **una sola vez** en la respuesta.
+- Correo existente con la cookie de esa persona: re-entra y actualiza el nombre.
+- Correo existente sin cookie: exige `accessCode`. Sin él → `409 code_required`; erróneo → `401 bad_code` (8 fallos → `429 code_locked` por 15 min).
+- Sala `secreto` en estado `drawn`: rechaza gente nueva (409 `room_closed`) pero acepta a los ya inscritos.
+
+→ `200 { room, me, participants, gifts|wish+draw, accessCode? }` + cookie.
+
+### POST /api/me/code
+Regenera **mi** código de acceso (revoca mis otras sesiones, conserva la actual).
+→ `200 { accessCode }`
+
+### POST /api/rooms/:code/participants/:id/code
+Solo anfitrión. Regenera el código de otra persona y revoca sus sesiones.
+→ `200 { accessCode, participant }` · `403 not_host` · `404 participant_not_found`
 
 ### GET /api/rooms/:code
 → `200 { room, me|null, participants, gifts|wish+draw }`
@@ -91,4 +105,4 @@ La bandeja de desarrollo (`GET /dev/mail`, `GET /api/dev/mail`, `GET /api/dev/ma
 Derangement aleatorio con `crypto.randomInt`: nadie se saca a sí mismo, todos aparecen exactamente una vez como receptor. Se persiste en `assignments(room_id, giver_id, receiver_id)` y el estado de la sala pasa a `drawn` de forma atómica. Si la sala ya está sorteada no se vuelve a sortear.
 
 ## Errores estándar
-`room_not_found`, `not_joined`, `own_gift`, `already_claimed`, `not_owner`, `bad_mode`, `missing_field`, `bad_url`, `bad_email`, `too_long`, `not_host`, `already_drawn`, `not_enough_people`, `missing_wishlists`, `room_closed`, `bad_json`, `not_found`, `method_not_allowed`, `internal_error`.
+`room_not_found`, `code_required`, `bad_code`, `code_locked`, `host_required`, `not_joined`, `own_gift`, `already_claimed`, `not_owner`, `bad_mode`, `missing_field`, `bad_url`, `bad_email`, `too_long`, `not_host`, `already_drawn`, `not_enough_people`, `missing_wishlists`, `room_closed`, `bad_json`, `not_found`, `method_not_allowed`, `internal_error`.

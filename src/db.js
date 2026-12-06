@@ -24,7 +24,11 @@ CREATE TABLE IF NOT EXISTS participants (
   name      TEXT NOT NULL,
   email     TEXT NOT NULL,
   is_host   INTEGER NOT NULL DEFAULT 0,
-  joined_at TEXT NOT NULL
+  joined_at TEXT NOT NULL,
+  code_hash       TEXT,
+  code_salt       TEXT,
+  failed_attempts INTEGER NOT NULL DEFAULT 0,
+  locked_until    TEXT
 );
 CREATE UNIQUE INDEX IF NOT EXISTS ux_participants_room_email
   ON participants (room_id, lower(email));
@@ -103,7 +107,11 @@ CREATE TABLE IF NOT EXISTS participants (
   name      TEXT NOT NULL,
   email     TEXT NOT NULL,
   is_host   INTEGER NOT NULL DEFAULT 0,
-  joined_at TEXT NOT NULL
+  joined_at TEXT NOT NULL,
+  code_hash       TEXT,
+  code_salt       TEXT,
+  failed_attempts INTEGER NOT NULL DEFAULT 0,
+  locked_until    TEXT
 );
 CREATE UNIQUE INDEX IF NOT EXISTS ux_participants_room_email
   ON participants (room_id, lower(email));
@@ -271,6 +279,7 @@ async function initialize() {
       pool = null;
       throw err;
     }
+    await migrateColumns();
     executor = postgresExecutor(pool);
     return;
   }
@@ -288,7 +297,29 @@ async function initialize() {
     sqliteDb = null;
     throw err;
   }
+  await migrateColumns();
   executor = sqliteExecutor();
+}
+
+const ACCESS_COLUMNS = [
+  ['code_hash', 'TEXT'],
+  ['code_salt', 'TEXT'],
+  ['failed_attempts', 'INTEGER NOT NULL DEFAULT 0'],
+  ['locked_until', 'TEXT'],
+];
+
+/** Agrega las columnas del código de acceso a bases ya creadas. */
+async function migrateColumns() {
+  if (isPostgres) {
+    for (const [name, type] of ACCESS_COLUMNS) {
+      await pool.query(`ALTER TABLE participants ADD COLUMN IF NOT EXISTS ${name} ${type}`);
+    }
+    return;
+  }
+  const existing = sqliteDb.prepare('PRAGMA table_info(participants)').all().map((r) => r.name);
+  for (const [name, type] of ACCESS_COLUMNS) {
+    if (!existing.includes(name)) sqliteDb.exec(`ALTER TABLE participants ADD COLUMN ${name} ${type}`);
+  }
 }
 
 export async function initDb() {

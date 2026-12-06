@@ -1,4 +1,4 @@
-import { api, el, showError, toast, initials, safeUrl, relativeTime, copyText } from './api.js';
+import { api, el, showError, toast, initials, safeUrl, relativeTime, copyText, showAccessCode, revealCodeField } from './api.js';
 
 const code = location.pathname.split('/').filter(Boolean).pop().toUpperCase();
 const MAX_WISH = 10;
@@ -15,6 +15,11 @@ const dom = {
   joinCopy: $('join-copy'),
   joinForm: $('join-form'),
   joinError: $('join-error'),
+  accessPanel: $('access-panel'),
+  accessEmail: $('access-email'),
+  rotateOwn: $('rotate-own'),
+  hostCodes: $('host-codes'),
+  hostCodesList: $('host-codes-list'),
   listaView: $('lista-view'),
   giftForm: $('gift-form'),
   giftError: $('gift-error'),
@@ -182,6 +187,34 @@ function render() {
       dom.joinForm.elements.name.value = localStorage.getItem('reg:name') || '';
       dom.joinForm.elements.email.value = localStorage.getItem('reg:email') || '';
     }
+  }
+
+  dom.accessPanel.hidden = !me;
+  if (me) {
+    dom.accessEmail.textContent = `Entras como ${me.name} · ${me.email}`;
+    dom.hostCodes.hidden = !me.isHost;
+    dom.hostCodesList.replaceChildren(
+      ...state.participants.map((p) => el('div', { class: 'host-code-row' }, [
+        el('span', { text: p.isHost ? `${p.name} (tú)` : p.name }),
+        el('button', {
+          class: 'btn btn-sm btn-ghost',
+          type: 'button',
+          text: 'Nuevo código',
+          onclick: async (event) => {
+            const btn = event.currentTarget;
+            btn.disabled = true;
+            try {
+              const res = await api(`/api/rooms/${code}/participants/${p.id}/code`, { method: 'POST' });
+              showAccessCode(res.accessCode, { title: `Código nuevo para ${p.name}` });
+            } catch (err) {
+              toast(err.message);
+            } finally {
+              btn.disabled = false;
+            }
+          },
+        }),
+      ])),
+    );
   }
 
   dom.listaView.hidden = room.mode !== 'lista' || !me;
@@ -502,18 +535,37 @@ dom.joinForm.addEventListener('submit', async (event) => {
   const data = new FormData(dom.joinForm);
   const name = String(data.get('name') || '').trim();
   const mail = String(data.get('email') || '').trim();
+  const accessCode = String(data.get('accessCode') || '').trim();
   if (!name || !mail) {
     showError(dom.joinError, 'Necesitas nombre y correo.');
     return;
   }
   try {
-    await api(`/api/rooms/${code}/join`, { method: 'POST', body: { name, email: mail } });
+    const res = await api(`/api/rooms/${code}/join`, {
+      method: 'POST',
+      body: { name, email: mail, ...(accessCode ? { accessCode } : {}) },
+    });
     localStorage.setItem('reg:name', name);
     localStorage.setItem('reg:email', mail);
     joinDirty = false;
+    if (res.accessCode) showAccessCode(res.accessCode);
     await load();
   } catch (err) {
+    if (err.code === 'code_required' || err.code === 'bad_code') revealCodeField(dom.joinForm);
     showError(dom.joinError, err.message);
+  }
+});
+
+dom.rotateOwn.addEventListener('click', async () => {
+  const btn = dom.rotateOwn;
+  btn.disabled = true;
+  try {
+    const res = await api('/api/me/code', { method: 'POST' });
+    showAccessCode(res.accessCode, { title: 'Tu código nuevo' });
+  } catch (err) {
+    toast(err.message);
+  } finally {
+    btn.disabled = false;
   }
 });
 

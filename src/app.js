@@ -15,7 +15,7 @@ import {
   email as parseEmail,
 } from './http.js';
 import { createSession, sessionParticipant, destroySession, SESSION_COOKIE } from './auth.js';
-import { createRoom, getRoomByCode, joinRoom, roomPayload, roomSummary } from './rooms.js';
+import { createRoom, getRoomByCode, joinRoom, roomPayload, roomSummary, participantPublic, rotateAccessCode } from './rooms.js';
 import { listRoutes, listRoomData } from './gifts.js';
 import { secretRoutes } from './secret.js';
 import { mailRoutes, devMailAllowed } from './mail.js';
@@ -41,24 +41,46 @@ router.post('/api/rooms', async (ctx) => {
 
   // Con correo del host, la sala nace con el anfitrión dentro y su sesión abierta.
   let host = null;
+  let accessCode;
   if (hostEmail) {
-    host = await joinRoom(room, { name: hostName || 'Anfitrión', email: hostEmail });
-    await db.run('UPDATE participants SET is_host = 1 WHERE id = ?', [host.id]);
-    host = await db.one('SELECT * FROM participants WHERE id = ?', [host.id]);
+    const joined = await joinRoom(room, { name: hostName || 'Anfitrión', email: hostEmail });
+    await db.run('UPDATE participants SET is_host = 1 WHERE id = ?', [joined.participant.id]);
+    host = await db.one('SELECT * FROM participants WHERE id = ?', [joined.participant.id]);
+    accessCode = joined.accessCode;
     setCookie(ctx.res, SESSION_COOKIE, await createSession(host.id));
   }
-  sendJson(ctx.res, 201, await roomPayload(room, host, ctx.baseUrl));
+  const payload = await roomPayload(room, host, ctx.baseUrl);
+  sendJson(ctx.res, 201, accessCode ? { ...payload, accessCode } : payload);
 });
 
 router.post('/api/rooms/:code/join', async (ctx) => {
   const name = text(ctx.body.name, { max: 80, field: 'nombre' });
   const mail = parseEmail(ctx.body.email);
+  const accessCode = text(ctx.body.accessCode, { max: 32, field: 'código de acceso', required: false });
   const room = await getRoomByCode(ctx.params.code);
-  const participant = await joinRoom(room, { name, email: mail }, ctx.me);
+  const { participant, accessCode: issued } = await joinRoom(room, { name, email: mail, accessCode }, ctx.me);
   const token = await createSession(participant.id);
   setCookie(ctx.res, SESSION_COOKIE, token);
   const fresh = await db.one('SELECT * FROM rooms WHERE id = ?', [room.id]);
-  sendJson(ctx.res, 200, await roomPayload(fresh, participant, ctx.baseUrl));
+  const payload = await roomPayload(fresh, participant, ctx.baseUrl);
+  sendJson(ctx.res, 200, issued ? { ...payload, accessCode: issued } : payload);
+});
+
+router.post('/api/me/code', async (ctx) => {
+  if (!ctx.me) throw new HttpError(401, 'no_session', 'Necesitas entrar primero');
+  const accessCode = await rotateAccessCode(ctx.me.id, { keepToken: ctx.token });
+  sendJson(ctx.res, 200, { accessCode });
+});
+
+router.post('/api/rooms/:code/participants/:id/code', async (ctx) => {
+  if (!ctx.me) throw new HttpError(401, 'no_session', 'Necesitas entrar primero');
+  const room = await getRoomByCode(ctx.params.code);
+  if (ctx.me.room_id !== room.id) throw new HttpError(403, 'not_member', 'No estás en esta sala');
+  if (!ctx.me.is_host) throw new HttpError(403, 'not_host', 'Solo el anfitrión puede regenerar códigos');
+  const target = await db.one('SELECT * FROM participants WHERE id = ? AND room_id = ?', [Number(ctx.params.id), room.id]);
+  if (!target) throw new HttpError(404, 'participant_not_found', 'Esa persona no está en la sala');
+  const accessCode = await rotateAccessCode(target.id, { keepToken: target.id === ctx.me.id ? ctx.token : null });
+  sendJson(ctx.res, 200, { accessCode, participant: participantPublic(target) });
 });
 
 router.get('/api/rooms/:code', async (ctx) => {

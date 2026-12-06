@@ -467,3 +467,45 @@ details.assignments summary { display: flex; align-items: center; min-height: 44
   margin: 0;
   line-height: 1.6;
 }
+
+/* ---------- código de acceso ---------- */
+.hint-inline { color: var(--faint); font-weight: 400; font-size: 12px; }
+.code-dialog {
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: #171223;
+  color: var(--ink);
+  padding: 26px 24px;
+  width: min(420px, calc(100vw - 32px));
+  box-shadow: var(--shadow);
+}
+.code-dialog::backdrop { background: rgba(6, 4, 12, .72); backdrop-filter: blur(6px); }
+.code-dialog h2 { margin: 0 0 10px; font-size: 19px; letter-spacing: -0.01em; }
+.code-dialog .row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 18px; }
+.access-code {
+  display: block;
+  margin: 18px 0 0;
+  padding: 16px;
+  text-align: center;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: clamp(22px, 6vw, 30px);
+  letter-spacing: .18em;
+  border-radius: var(--radius-sm);
+  border: 1px dashed var(--line-strong);
+  background: rgba(255, 255, 255, .05);
+  color: var(--ink);
+  user-select: all;
+}
+.access-card summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--ink);
+  list-style: none;
+}
+.access-card summary::-webkit-details-marker { display: none; }
+.access-card summary::after { content: '＋'; float: right; color: var(--faint); }
+.access-card[open] summary::after { content: '−'; }
+.access-card > * + * { margin-top: 10px; }
+.access-card h3 { margin: 18px 0 0; font-size: 15px; }
+.host-code-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); }
+.host-code-row:first-child { border-top: 0; }

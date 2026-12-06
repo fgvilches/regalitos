@@ -86,6 +86,10 @@
             <input id="join-email" name="email" type="email" maxlength="200" placeholder="tu@correo.cl" required autocomplete="email">
           </div>
         </div>
+        <div class="field" data-code-row hidden>
+          <label for="join-access">Código de acceso <span class="hint-inline">si ya estabas en esta sala</span></label>
+          <input id="join-access" name="accessCode" maxlength="12" placeholder="ABCD-EFGH" autocapitalize="characters" spellcheck="false" autocomplete="one-time-code">
+        </div>
         <div id="join-error" class="banner" role="alert" hidden></div>
         <button class="btn" type="submit">Entrar a la sala</button>
       </form>

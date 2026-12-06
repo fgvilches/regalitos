@@ -13,8 +13,8 @@ export async function api(path, { method = 'GET', body } = {}) {
   let res;
   try {
     res = await fetch(path, {
-    method,
-    headers: body === undefined ? {} : { 'content-type': 'application/json' },
+      method,
+      headers: body === undefined ? {} : { 'content-type': 'application/json' },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
   } catch {
@@ -138,4 +138,75 @@ export function relativeTime(iso) {
   if (h < 24) return `hace ${h} h`;
   const d = Math.round(h / 24);
   return `hace ${d} d`;
+}
+
+/**
+ * Muestra el código de acceso una sola vez, con copiar y confirmación.
+ * `onClose` corre cuando la persona cierra el diálogo.
+ */
+export function showAccessCode(code, { title = 'Guarda tu código de acceso', onClose } = {}) {
+  const dlg = document.createElement('dialog');
+  dlg.className = 'code-dialog';
+
+  const h = document.createElement('h2');
+  h.textContent = title;
+  const p = document.createElement('p');
+  p.className = 'hint';
+  p.textContent = 'Con este código vuelves a entrar desde cualquier dispositivo, aunque borres las cookies. No lo compartas: es tu identidad en la sala.';
+  const out = document.createElement('output');
+  out.className = 'access-code';
+  out.textContent = code;
+  out.setAttribute('aria-label', 'Tu código de acceso');
+
+  const actions = document.createElement('div');
+  actions.className = 'row';
+  const copy = document.createElement('button');
+  copy.type = 'button';
+  copy.className = 'btn btn-primary';
+  copy.textContent = 'Copiar';
+  copy.onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(code);
+      copy.textContent = 'Copiado';
+      setTimeout(() => { copy.textContent = 'Copiar'; }, 1600);
+    } catch {
+      const range = document.createRange();
+      range.selectNodeContents(out);
+      const sel = getSelection();
+      sel.removeAllRanges();
+      sel.addRange(range);
+      toast('Copia el código seleccionado');
+    }
+  };
+  let done = false;
+  const finish = () => {
+    if (done) return;
+    done = true;
+    dlg.close();
+    dlg.remove();
+    if (onClose) onClose();
+  };
+  const close = document.createElement('button');
+  close.type = 'button';
+  close.className = 'btn btn-ghost';
+  close.textContent = 'Ya lo guardé';
+  close.onclick = finish;
+
+  actions.append(copy, close);
+  dlg.append(h, p, out, actions);
+  // En algunos Chromium el evento `close` no llega: cerramos y avisamos a mano.
+  dlg.addEventListener('cancel', (event) => { event.preventDefault(); finish(); });
+  dlg.addEventListener('close', () => dlg.remove());
+  document.body.append(dlg);
+  dlg.showModal();
+  return dlg;
+}
+
+/** Campo oculto de código de acceso: se revela cuando el servidor lo pide. */
+export function revealCodeField(form) {
+  const row = form.querySelector('[data-code-row]');
+  const input = form.elements.accessCode;
+  if (!row || !input) return;
+  row.hidden = false;
+  input.focus();
 }

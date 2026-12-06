@@ -149,9 +149,106 @@ test('otro dispositivo no puede suplantar con un correo existente', async () => 
     body: { name: 'Impostor', email: 'ana@example.com' },
   });
   assert.equal(res.status, 409);
-  assert.equal(res.body.error.code, 'email_in_use');
+  assert.equal(res.body.error.code, 'code_required');
   const me = await impostor('/api/me');
   assert.equal(me.body.me, null);
+});
+
+test('el código de acceso devuelve la identidad en otro dispositivo', async () => {
+  const anon = actor();
+  const { room } = await fixtureRoom('lista', 'codigo-acceso');
+  const join = await anon(`/api/rooms/${room.code}/join`, {
+    method: 'POST',
+    body: { name: 'Cote', email: 'cote@example.com' },
+  });
+  assert.equal(join.status, 200);
+  assert.match(join.body.accessCode, /^[A-Z2-9]{4}-[A-Z2-9]{4}$/);
+  const mine = join.body.me.id;
+
+  const otro = actor({ fresh: true });
+  const sinCodigo = await otro(`/api/rooms/${room.code}/join`, {
+    method: 'POST',
+    body: { name: 'Cote', email: 'cote@example.com' },
+  });
+  assert.equal(sinCodigo.status, 409);
+  assert.equal(sinCodigo.body.error.code, 'code_required');
+
+  const conCodigo = await otro(`/api/rooms/${room.code}/join`, {
+    method: 'POST',
+    body: { name: 'Cote', email: 'cote@example.com', accessCode: join.body.accessCode.toLowerCase().replace('-', ' ') },
+  });
+  assert.equal(conCodigo.status, 200);
+  assert.equal(conCodigo.body.me.id, mine);
+  assert.equal(conCodigo.body.participants.length, 2); // el anfitrión del fixture + Cote
+});
+
+test('código incorrecto bloquea tras 8 intentos', async () => {
+  const anon = actor();
+  const { room } = await fixtureRoom('lista', 'codigo-malo');
+  await anon(`/api/rooms/${room.code}/join`, {
+    method: 'POST',
+    body: { name: 'Tomi', email: 'tomi@example.com' },
+  });
+  const otro = actor({ fresh: true });
+  for (let i = 0; i < 7; i += 1) {
+    const res = await otro(`/api/rooms/${room.code}/join`, {
+      method: 'POST',
+      body: { name: 'Tomi', email: 'tomi@example.com', accessCode: 'AAAA-BBBB' },
+    });
+    assert.equal(res.status, 401);
+    assert.equal(res.body.error.code, 'bad_code');
+  }
+  // El octavo fallo deja la cuenta bloqueada en el acto.
+  const eighth = await otro(`/api/rooms/${room.code}/join`, {
+    method: 'POST',
+    body: { name: 'Tomi', email: 'tomi@example.com', accessCode: 'AAAA-BBBB' },
+  });
+  assert.equal(eighth.status, 429);
+  assert.equal(eighth.body.error.code, 'code_locked');
+});
+
+test('el anfitrión regenera el código de otra persona', async () => {
+  const { room, host } = await fixtureRoom('lista', 'codigo-host');
+  const ana = actor();
+  const joined = await ana(`/api/rooms/${room.code}/join`, {
+    method: 'POST', body: { name: 'Ana', email: 'ana-code@example.com' },
+  });
+  const oldCode = joined.body.accessCode;
+
+  const byHost = await host(`/api/rooms/${room.code}/participants/${joined.body.me.id}/code`, { method: 'POST' });
+  assert.equal(byHost.status, 200);
+  assert.notEqual(byHost.body.accessCode, oldCode);
+
+  const fresh = actor({ fresh: true });
+  const withOld = await fresh(`/api/rooms/${room.code}/join`, {
+    method: 'POST', body: { name: 'Ana', email: 'ana-code@example.com', accessCode: oldCode },
+  });
+  assert.equal(withOld.status, 401);
+
+  const withNew = await fresh(`/api/rooms/${room.code}/join`, {
+    method: 'POST', body: { name: 'Ana', email: 'ana-code@example.com', accessCode: byHost.body.accessCode },
+  });
+  assert.equal(withNew.status, 200);
+  // La sesión anterior de Ana quedó revocada por el reinicio del código.
+  const vieja = await ana('/api/me');
+  assert.equal(vieja.body.me, null);
+});
+
+test('solo el anfitrión regenera códigos ajenos', async () => {
+  const { room } = await fixtureRoom('lista', 'codigo-permisos');
+  const ana = actor();
+  const pedro = actor();
+  const a = await ana(`/api/rooms/${room.code}/join`, { method: 'POST', body: { name: 'Ana', email: 'ana-p@example.com' } });
+  const b = await pedro(`/api/rooms/${room.code}/join`, { method: 'POST', body: { name: 'Pedro', email: 'pedro-p@example.com' } });
+  const res = await ana(`/api/rooms/${room.code}/participants/${b.body.me.id}/code`, { method: 'POST' });
+  assert.equal(res.status, 403);
+  assert.equal(res.body.error.code, 'not_host');
+  const self = await ana('/api/me/code', { method: 'POST' });
+  assert.equal(self.status, 200);
+  assert.match(self.body.accessCode, /^[A-Z2-9]{4}-[A-Z2-9]{4}$/);
+  assert.notEqual(self.body.accessCode, a.body.accessCode);
+  const still = await ana('/api/me');
+  assert.equal(still.body.me.email, 'ana-p@example.com');
 });
 
 test('título es obligatorio al crear un regalo', async () => {

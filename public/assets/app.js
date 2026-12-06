@@ -1,4 +1,4 @@
-import { api, showError, toast } from './api.js';
+import { api, showError, toast, showAccessCode, revealCodeField } from './api.js';
 
 const form = document.getElementById('create-form');
 const submit = document.getElementById('create-submit');
@@ -72,7 +72,9 @@ form.addEventListener('submit', async (event) => {
     const result = await api('/api/rooms', { method: 'POST', body });
     localStorage.setItem('reg:name', body.hostName);
     localStorage.setItem('reg:email', body.hostEmail);
-    location.href = `/s/${result.room.code}`;
+    const go = () => { location.href = `/s/${result.room.code}`; };
+    if (result.accessCode) showAccessCode(result.accessCode, { title: 'Guarda tu código de anfitrión', onClose: go });
+    else go();
   } catch (err) {
     showError(errorBox, err.message);
     submit.disabled = false;
@@ -91,18 +93,26 @@ joinForm.addEventListener('submit', async (event) => {
   const code = String(data.get('code') || '').trim().toUpperCase();
   const name = String(data.get('name') || '').trim();
   const email = String(data.get('email') || '').trim();
+  const accessCode = String(data.get('accessCode') || '').trim();
   if (!code || !name || !email) {
     showError(joinError, 'Necesitas el código, tu nombre y tu correo.');
     return;
   }
   try {
-    await api(`/api/rooms/${encodeURIComponent(code)}/join`, { method: 'POST', body: { name, email } });
+    const res = await api(`/api/rooms/${encodeURIComponent(code)}/join`, {
+      method: 'POST',
+      body: { name, email, ...(accessCode ? { accessCode } : {}) },
+    });
     localStorage.setItem('reg:name', name);
     localStorage.setItem('reg:email', email);
-    location.href = `/s/${code}`;
+    if (res.accessCode) showAccessCode(res.accessCode, { onClose: () => { location.href = `/s/${code}`; } });
+    else location.href = `/s/${code}`;
   } catch (err) {
     if (err.code === 'room_not_found') showError(joinError, 'Ese código no existe. Revísalo con quien creó la sala.');
-    else showError(joinError, err.message);
+    else if (err.code === 'code_required' || err.code === 'bad_code') {
+      revealCodeField(joinForm);
+      showError(joinError, err.message);
+    } else showError(joinError, err.message);
   }
 });
 

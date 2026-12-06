@@ -14,7 +14,7 @@ App web para organizar regalos en grupo. Dos modalidades en la misma base de dat
 ## Principios
 
 - **Cero dependencias en local.** Solo la stdlib de Node (HTTP, `node:sqlite`, `node:crypto`, `fetch`). El modo Postgres agrega una única dependencia, `pg`. No hay paso de build.
-- **Identidad liviana.** Nombre + correo, sesión en cookie `reg_session` (HttpOnly, SameSite=Lax, 120 días). El correo es la llave para volver a entrar; si se repite en la sala, se reusa el participante.
+- **Identidad con código de acceso.** Nombre + correo + código personal (`XXXX-XXXX`, 40 bits, guardado con scrypt). La sesión vive en la cookie `reg_session` (HttpOnly, SameSite=Lax, Secure en producción, 120 días). Si se pierde la cookie, el correo + código devuelven la identidad; el anfitrión puede regenerar el código de cualquiera.
 - **Privacidad del sorteo.** Cada participante solo ve su propia asignación. El anfitrión ve el mapa completo. Las listas de deseos sí son públicas dentro de la sala (es su propósito).
 - **Correo honesto.** Sin proveedor conectado, los correos quedan en la bandeja local (`outbox` + `data/outbox/*.json`) y en `/dev/mail`. Con `RESEND_API_KEY` salen por Resend, y si falla no se pierde el sorteo.
 
@@ -36,17 +36,17 @@ node tests/e2e.mjs          # suite completa
 
 ## Estado
 
-Implementado y verificado: ambos modos, sorteo con derangement, reclamos idempotentes, validaciones, bandeja de correo, vistas responsive (lista y secreto) y suite e2e en verde (40/40).
+Implementado y verificado: ambos modos, sorteo con derangement, reclamos idempotentes, validaciones, bandeja de correo, vistas responsive (lista y secreto) y suite e2e en verde (44/44).
 
 Concurrencia: claim, release, join, sorteo y wishlist se resuelven con `UPDATE` condicional o transacción (`BEGIN IMMEDIATE`), revalidando estado dentro de la transacción; `PRAGMA busy_timeout=5000` evita 500 por contención de SQLite.
 
 ## Límite conocido (importante)
 
-La identidad es **nombre + correo**, sin verificación de correo. Para que un correo no baste como prueba de identidad, la sala solo deja volver a entrar a quien ya tiene la cookie de esa persona: un `join` con un correo existente desde otro dispositivo responde 409 `email_in_use`. Contra: si alguien borra las cookies o cambia de navegador, necesita que el anfitrión lo reincorpore (aún no hay flujo de recuperación). Cerrarlo del todo pide verificación por correo (magic link).
+La identidad es **nombre + correo + código de acceso**. El correo identifica, el código autentica: sin cookie y sin código, un `join` con un correo existente responde `409 code_required`. Ocho intentos fallidos bloquean el correo 15 minutos (`429 code_locked`). El código en claro solo se muestra al crearlo o al regenerarlo; el servidor guarda `scrypt(code, salt)`. Regenerar código cierra las sesiones de esa persona excepto la que lo pidió. Riesgo residual: quien comparta su código comparte su identidad; el anfitrión puede regenerarlo.
 
 ## Pendiente / ideas
 
 - Verificación de correo para cerrar la suplantación por correo conocido.
 - Botón de editar regalo en la UI (el endpoint existe).
-- Rate limit para códigos de sala y para el join.
+- Rate limit para códigos de sala y para el join (contador persistido por participante, bloqueo de 15 min).
 - Envío SMTP propio si no se quiere depender de Resend.

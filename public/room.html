@@ -39,6 +39,18 @@
       <div class="person" id="whoami" hidden></div>
     </section>
 
+
+    <details class="glass card access-card" id="access-panel" hidden>
+      <summary>Tu acceso a esta sala</summary>
+      <p class="hint" id="access-email"></p>
+      <p class="hint">Guarda tu código: te devuelve tu identidad en otro teléfono o si borras las cookies.</p>
+      <button type="button" class="btn btn-sm btn-ghost" id="rotate-own">Generar código nuevo</button>
+      <div id="host-codes" hidden>
+        <h3>Códigos del grupo</h3>
+        <p class="hint">Si alguien perdió su código, genera uno nuevo y pásaselo en privado. El anterior deja de funcionar y sus sesiones se cierran.</p>
+        <div class="stack" id="host-codes-list"></div>
+      </div>
+    </details>
     <p class="empty" id="loading" role="status" aria-live="polite">Cargando la sala…</p>
 
     <section class="glass card" id="join-panel" hidden>
@@ -54,6 +66,10 @@
             <label for="join-email">Tu correo</label>
             <input id="join-email" name="email" type="email" maxlength="200" autocomplete="email" required>
           </div>
+        </div>
+        <div class="field" data-code-row hidden>
+          <label for="join-access">Código de acceso <span class="hint-inline">si ya estabas en esta sala</span></label>
+          <input id="join-access" name="accessCode" maxlength="12" placeholder="ABCD-EFGH" autocapitalize="characters" spellcheck="false" autocomplete="one-time-code">
         </div>
         <div class="banner" id="join-error" role="alert" hidden></div>
         <button type="submit" class="btn btn-primary">Entrar</button>

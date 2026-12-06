@@ -19,7 +19,7 @@ Variables: `PORT`, `HOST`, `BASE_URL`, `REGALITOS_DATA` (carpeta de datos, por d
 ## Probar
 
 ```bash
-node tests/e2e.mjs      # 40 pruebas contra un servidor real y base temporal
+node tests/e2e.mjs      # 44 pruebas contra un servidor real y base temporal
 ```
 
 ## Estructura
