@@ -287,10 +287,10 @@ textarea { resize: vertical; min-height: 74px; }
 }
 .foot p { margin: 0; }
 .foot a {
-  color: var(--ink);
+  color: var(--accent);
   font-weight: 600;
   text-decoration: underline dotted;
-  text-decoration-color: var(--line-strong);
+  text-decoration-color: color-mix(in oklab, var(--accent) 60%, transparent);
   text-underline-offset: 3px;
   transition: color .15s ease, text-decoration-color .15s ease;
 }
