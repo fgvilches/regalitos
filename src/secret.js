@@ -267,6 +267,7 @@ export async function secretRoomData(room, me) {
     wish,
     draw: {
       status: room.status,
+      minPeople: MIN_PEOPLE,
       delivered: Boolean(process.env.RESEND_API_KEY),
       canDraw: iAmHost && room.status === 'open' && roster.length >= MIN_PEOPLE && everyoneReady,
       iAmHost,

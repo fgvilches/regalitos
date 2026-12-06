@@ -428,21 +428,38 @@ function renderDrawPanel() {
   }
 
   const missing = participants.filter((p) => !p.ready);
+  const minPeople = draw.minPeople || 3;
+  const blockers = [];
+  if (participants.length < minPeople) {
+    const faltan = minPeople - participants.length;
+    blockers.push(
+      `Falta${faltan === 1 ? '' : 'n'} ${faltan} persona${faltan === 1 ? '' : 's'}: el sorteo necesita al menos ${minPeople} y hay ${participants.length}. Comparte el link de la sala.`,
+    );
+  }
+  if (missing.length) {
+    const nombres = missing.map((p) => p.name).join(', ');
+    blockers.push(
+      `Falta la lista de ${nombres}. Cada persona necesita al menos una idea (no tiene que ser exacta: "un libro", "algo para la cocina").`,
+    );
+  }
+
   dom.drawPanel.append(
     el('h2', { text: 'Lanzar el sorteo' }),
-    el(
-      'p',
-      { class: 'hint' },
-      missing.length
-        ? `Faltan: ${missing.map((p) => p.name).join(', ')}.`
-        : `Todos listos: ${participants.length} ${participants.length === 1 ? 'persona' : 'personas'}. El sorteo reparte las asignaciones y no se puede deshacer; cada uno las ve al entrar a la sala.`,
-    ),
+    blockers.length
+      ? el('ul', { class: 'draw-blockers', id: 'draw-blockers' }, blockers.map((b) => el('li', { text: b })))
+      : el('p', {
+          class: 'hint',
+          id: 'draw-blockers',
+          text: `Todo listo: ${participants.length} personas con su lista. El sorteo reparte las asignaciones y no se puede deshacer; cada uno las ve al entrar a la sala.`,
+        }),
     el('div', { class: 'gift-actions', style: 'margin-top:12px' }, [
       el('button', {
         class: 'btn btn-primary',
         type: 'button',
         text: 'Lanzar sorteo',
         disabled: !state.draw.canDraw,
+        title: blockers.length ? blockers.join(' ') : 'Todo listo para sortear',
+        'aria-describedby': 'draw-blockers',
         onClick: launchDraw,
       }),
     ]),

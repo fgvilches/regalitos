@@ -384,11 +384,11 @@ test('crear sala secreto con host', async () => {
 });
 
 test('sorteo rechazado con menos de 3 personas', async () => {
-  const host = actor();
-  await host('/api/rooms', { method: 'POST', body: { mode: 'secreto', name: 'Chica', hostName: 'H', hostEmail: 'h@example.com' } });
-  const roomsRes = await host('/api/me');
-  const code = roomsRes.body.rooms[0].code;
-  const draw = await host(`/api/rooms/${code}/draw`, { method: 'POST' });
+  const { room, host } = await fixtureRoom('secreto', 'pocos');
+  const view = await host(`/api/rooms/${room.code}`);
+  assert.equal(view.body.draw.minPeople, 3);
+  assert.equal(view.body.draw.canDraw, false);
+  const draw = await host(`/api/rooms/${room.code}/draw`, { method: 'POST' });
   assert.equal(draw.status, 422);
   assert.equal(draw.body.error.code, 'not_enough_people');
 });

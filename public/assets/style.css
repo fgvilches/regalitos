@@ -533,3 +533,15 @@ details.assignments summary { display: flex; align-items: center; min-height: 44
 .access-card h3 { margin: 18px 0 0; font-size: 15px; }
 .host-code-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); }
 .host-code-row:first-child { border-top: 0; }
+
+/* ---------- motivos del sorteo ---------- */
+.draw-blockers {
+  margin: 0;
+  padding-left: 18px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+  display: grid;
+  gap: 6px;
+}
+.draw-blockers li::marker { color: var(--warn); }
